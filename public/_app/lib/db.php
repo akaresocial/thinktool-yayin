@@ -363,6 +363,22 @@ function db_schema_steps(): array
                 db_icerik_uygula($pdo, __DIR__ . '/../icerik/2026-11-thinkcar-urunleri');
             },
         ],
+        // 8 — Thinktool OBD Kablosu (ana teşhis kablosu) satış fiyatı 50 USD (2026-12-30). Yalnızca bu ürün, bir kez güncellenir.
+        [
+            static function (PDO $pdo): void {
+                $now = gmdate('Y-m-d\\TH:i:s\\Z');
+                $st = $pdo->prepare('UPDATE products SET price_usd = ?, updated_at = ? WHERE slug = ?');
+                $st->execute([50, $now, 'thinktool-obd-kablosu-ana-teshis-kablosu']);
+                if ($st->rowCount() === 0) {
+                    return;
+                }
+                // Statik vitrin de güncel fiyatla yeniden derlensin.
+                $v = (int) ($pdo->query("SELECT value FROM meta WHERE key = 'content_version'")->fetchColumn() ?: 0) + 1;
+                $up = $pdo->prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+                $up->execute(['content_version', (string) $v]);
+                $up->execute(['content_updated_at', $now]);
+            },
+        ],
     ];
 }
 
